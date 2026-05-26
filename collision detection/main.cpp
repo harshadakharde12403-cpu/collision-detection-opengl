@@ -1,4 +1,7 @@
 
+
+
+
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
@@ -6,31 +9,49 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "src/cube.h"
+#include "src/Pyramid.h"
+#include "src/Octahedron.h"
+
 #include <iostream>
 #include <vector>
 #include <cmath>
 
-void framebuffer_size_callback(GLFWwindow* window, int width, int height)
+// =====================================================
+// WINDOW
+// =====================================================
+
+void framebuffer_size_callback(
+    GLFWwindow* window,
+    int width,
+    int height)
 {
     glViewport(0, 0, width, height);
 }
 
+// =====================================================
+// SHADERS
+// =====================================================
+
 const char* vertexShaderSource = R"(
+
 #version 330 core
+
 layout (location = 0) in vec3 aPos;
 
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
+uniform mat4 transform;
 
 void main()
 {
-    gl_Position = projection * view * model * vec4(aPos, 1.0);
+    gl_Position = transform * vec4(aPos, 1.0);
 }
+
 )";
 
 const char* fragmentShaderSource = R"(
+
 #version 330 core
+
 out vec4 FragColor;
 
 uniform vec4 objectColor;
@@ -39,58 +60,12 @@ void main()
 {
     FragColor = objectColor;
 }
+
 )";
 
-float vertices[] = {
-
-    -0.5f,-0.5f,-0.5f,
-     0.5f,-0.5f,-0.5f,
-     0.5f, 0.5f,-0.5f,
-
-     0.5f, 0.5f,-0.5f,
-    -0.5f, 0.5f,-0.5f,
-    -0.5f,-0.5f,-0.5f,
-
-    -0.5f,-0.5f, 0.5f,
-     0.5f,-0.5f, 0.5f,
-     0.5f, 0.5f, 0.5f,
-
-     0.5f, 0.5f, 0.5f,
-    -0.5f, 0.5f, 0.5f,
-    -0.5f,-0.5f, 0.5f,
-
-    -0.5f, 0.5f, 0.5f,
-    -0.5f, 0.5f,-0.5f,
-    -0.5f,-0.5f,-0.5f,
-
-    -0.5f,-0.5f,-0.5f,
-    -0.5f,-0.5f, 0.5f,
-    -0.5f, 0.5f, 0.5f,
-
-     0.5f, 0.5f, 0.5f,
-     0.5f, 0.5f,-0.5f,
-     0.5f,-0.5f,-0.5f,
-
-     0.5f,-0.5f,-0.5f,
-     0.5f,-0.5f, 0.5f,
-     0.5f, 0.5f, 0.5f,
-
-     -0.5f,-0.5f,-0.5f,
-      0.5f,-0.5f,-0.5f,
-      0.5f,-0.5f, 0.5f,
-
-      0.5f,-0.5f, 0.5f,
-     -0.5f,-0.5f, 0.5f,
-     -0.5f,-0.5f,-0.5f,
-
-     -0.5f, 0.5f,-0.5f,
-      0.5f, 0.5f,-0.5f,
-      0.5f, 0.5f, 0.5f,
-
-      0.5f, 0.5f, 0.5f,
-     -0.5f, 0.5f, 0.5f,
-     -0.5f, 0.5f,-0.5f
-};
+// =====================================================
+// OBB
+// =====================================================
 
 struct OBB
 {
@@ -100,6 +75,10 @@ struct OBB
 
     glm::vec3 halfSize;
 };
+
+// =====================================================
+// SAT TEST
+// =====================================================
 
 bool testAxis(
     glm::vec3 axis,
@@ -122,16 +101,25 @@ bool testAxis(
         b.halfSize.y * fabs(glm::dot(axis, b.axis[1])) +
         b.halfSize.z * fabs(glm::dot(axis, b.axis[2]));
 
-    float centerProjection = fabs(glm::dot(distance, axis));
+    float centerProjection =
+        fabs(glm::dot(distance, axis));
 
-    return centerProjection <= (aProjection + bProjection);
+    return centerProjection <=
+        (aProjection + bProjection);
 }
+
+// =====================================================
+// OBB COLLISION
+// =====================================================
 
 bool checkOBBCollision(OBB a, OBB b)
 {
-    glm::vec3 distance = b.center - a.center;
+    glm::vec3 distance =
+        b.center - a.center;
 
     std::vector<glm::vec3> axes;
+
+    // 6 local axes
 
     axes.push_back(a.axis[0]);
     axes.push_back(a.axis[1]);
@@ -141,15 +129,22 @@ bool checkOBBCollision(OBB a, OBB b)
     axes.push_back(b.axis[1]);
     axes.push_back(b.axis[2]);
 
+    // 9 cross product axes
+
     for (int i = 0; i < 3; i++)
     {
         for (int j = 0; j < 3; j++)
         {
             axes.push_back(
-                glm::cross(a.axis[i], b.axis[j])
+                glm::cross(
+                    a.axis[i],
+                    b.axis[j]
+                )
             );
         }
     }
+
+    // SAT TEST
 
     for (glm::vec3 axis : axes)
     {
@@ -162,32 +157,43 @@ bool checkOBBCollision(OBB a, OBB b)
     return true;
 }
 
+// =====================================================
+// MAIN
+// =====================================================
+
 int main()
 {
     glfwInit();
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE,
+
+    glfwWindowHint(
+        GLFW_OPENGL_PROFILE,
         GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(
-        800,
-        600,
-        "OBB + SAT Collision",
-        NULL,
-        NULL);
+    GLFWwindow* window =
+        glfwCreateWindow(
+            1200,
+            800,
+            "SAT + OBB Collision",
+            NULL,
+            NULL);
 
     if (window == NULL)
     {
-        std::cout << "Window Failed" << std::endl;
+        std::cout << "Window Failed\n";
+
         glfwTerminate();
+
         return -1;
     }
 
     glfwMakeContextCurrent(window);
 
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    if (!gladLoadGLLoader(
+        (GLADloadproc)glfwGetProcAddress))
     {
         return -1;
     }
@@ -197,6 +203,10 @@ int main()
         framebuffer_size_callback);
 
     glEnable(GL_DEPTH_TEST);
+
+    // =====================================================
+    // SHADER
+    // =====================================================
 
     unsigned int vertexShader =
         glCreateShader(GL_VERTEX_SHADER);
@@ -224,25 +234,33 @@ int main()
         glCreateProgram();
 
     glAttachShader(shaderProgram, vertexShader);
+
     glAttachShader(shaderProgram, fragmentShader);
+
     glLinkProgram(shaderProgram);
 
     glDeleteShader(vertexShader);
+
     glDeleteShader(fragmentShader);
 
-    unsigned int VAO, VBO;
+    // =====================================================
+    // CUBE
+    // =====================================================
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
+    unsigned int cubeVAO, cubeVBO;
 
-    glBindVertexArray(VAO);
+    glGenVertexArrays(1, &cubeVAO);
 
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glGenBuffers(1, &cubeVBO);
+
+    glBindVertexArray(cubeVAO);
+
+    glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
 
     glBufferData(
         GL_ARRAY_BUFFER,
-        sizeof(vertices),
-        vertices,
+        sizeof(cubeVertices),
+        cubeVertices,
         GL_STATIC_DRAW);
 
     glVertexAttribPointer(
@@ -255,182 +273,268 @@ int main()
 
     glEnableVertexAttribArray(0);
 
-    glm::vec3 cubePositions[] =
+    // =====================================================
+    // PYRAMID
+    // =====================================================
+
+    unsigned int pyramidVAO, pyramidVBO;
+
+    glGenVertexArrays(1, &pyramidVAO);
+
+    glGenBuffers(1, &pyramidVBO);
+
+    glBindVertexArray(pyramidVAO);
+
+    glBindBuffer(GL_ARRAY_BUFFER, pyramidVBO);
+
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        sizeof(pyramidVertices),
+        pyramidVertices,
+        GL_STATIC_DRAW);
+
+    glVertexAttribPointer(
+        0,
+        3,
+        GL_FLOAT,
+        GL_FALSE,
+        3 * sizeof(float),
+        (void*)0);
+
+    glEnableVertexAttribArray(0);
+
+    // =====================================================
+    // OCTAHEDRON
+    // =====================================================
+
+    unsigned int octVAO, octVBO;
+
+    glGenVertexArrays(1, &octVAO);
+
+    glGenBuffers(1, &octVBO);
+
+    glBindVertexArray(octVAO);
+
+    glBindBuffer(GL_ARRAY_BUFFER, octVBO);
+
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        sizeof(octahedronVertices),
+        octahedronVertices,
+        GL_STATIC_DRAW);
+
+    glVertexAttribPointer(
+        0,
+        3,
+        GL_FLOAT,
+        GL_FALSE,
+        3 * sizeof(float),
+        (void*)0);
+
+    glEnableVertexAttribArray(0);
+
+    // =====================================================
+    // OBJECT DATA
+    // =====================================================
+
+    glm::vec3 positions[] =
     {
-        glm::vec3(-2.0f, 0.0f, 0.0f),
-        glm::vec3(2.0f, 0.0f, 0.0f)
+        glm::vec3(-4.0f, 0.0f, 0.0f),
+        glm::vec3(4.0f, 0.0f, 0.0f),
+        glm::vec3(0.0f, 4.0f, 0.0f),
+        glm::vec3(0.0f,-4.0f, 0.0f)
     };
 
-    glm::vec3 cubeVelocities[] =
+    glm::vec3 velocities[] =
     {
-        glm::vec3(0.003f, 0.0f, 0.0f),
-        glm::vec3(-0.001f, 0.0f, 0.0f)
+        glm::vec3(0.01f,  0.0f, 0.0f),
+        glm::vec3(-0.01f,  0.0f, 0.0f),
+        glm::vec3(0.0f,  -0.01f,0.0f),
+        glm::vec3(0.0f,   0.01f,0.0f)
     };
 
-    float cubeRotations[] =
+    float rotations[] =
     {
-        30.0f,
-        -25.0f
+        0.0f,
+        0.0f,
+        0.0f,
+        0.0f
     };
 
-    bool collision = false;
+    bool collision[4];
+
+    // =====================================================
+    // LOOP
+    // =====================================================
 
     while (!glfwWindowShouldClose(window))
     {
-        if (glfwGetKey(window, GLFW_KEY_ESCAPE)
-            == GLFW_PRESS)
+        if (glfwGetKey(window,
+            GLFW_KEY_ESCAPE) == GLFW_PRESS)
         {
             glfwSetWindowShouldClose(window, true);
         }
 
-        collision = false;
+        glPolygonMode(
+            GL_FRONT_AND_BACK,
+            GL_LINE);
 
-        for (int i = 0; i < 2; i++)
+        // RESET COLLISION
+
+        for (int i = 0; i < 4; i++)
         {
-            cubePositions[i] += cubeVelocities[i];
+            collision[i] = false;
         }
 
-        OBB obb[2];
+        // MOVE OBJECTS
 
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 4; i++)
         {
-            obb[i].center = cubePositions[i];
+            positions[i] += velocities[i];
 
-            obb[i].halfSize = glm::vec3(0.5f);
-
-            float angle = glm::radians(cubeRotations[i]);
-
-            glm::mat4 rotation = glm::rotate(
-                glm::mat4(1.0f),
-                angle,
-                glm::vec3(0.0f, 1.0f, 0.0f));
-
-            obb[i].axis[0] = glm::vec3(
-                rotation * glm::vec4(1, 0, 0, 0));
-
-            obb[i].axis[1] = glm::vec3(
-                rotation * glm::vec4(0, 1, 0, 0));
-
-            obb[i].axis[2] = glm::vec3(
-                rotation * glm::vec4(0, 0, 1, 0));
+            rotations[i] += 0.5f;
         }
 
-      
-            if (checkOBBCollision(obb[0], obb[1]))
+        // =====================================================
+        // CREATE OBB
+        // =====================================================
+
+        OBB obb[4];
+
+        for (int i = 0; i < 4; i++)
+        {
+            obb[i].center = positions[i];
+
+            obb[i].halfSize =
+                glm::vec3(0.8f);
+
+            float angle =
+                glm::radians(rotations[i]);
+
+            glm::mat4 rotation =
+                glm::rotate(
+                    glm::mat4(1.0f),
+                    angle,
+                    glm::vec3(0, 1, 0));
+
+            obb[i].axis[0] =
+                glm::vec3(
+                    rotation *
+                    glm::vec4(1, 0, 0, 0));
+
+            obb[i].axis[1] =
+                glm::vec3(
+                    rotation *
+                    glm::vec4(0, 1, 0, 0));
+
+            obb[i].axis[2] =
+                glm::vec3(
+                    rotation *
+                    glm::vec4(0, 0, 1, 0));
+        }
+
+        // =====================================================
+        // COLLISION
+        // =====================================================
+
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = i + 1; j < 4; j++)
             {
-                collision = true;
-
-                // COLLISION NORMAL
-                glm::vec3 collisionNormal =
-                    glm::normalize(
-                        obb[1].center -
-                        obb[0].center
-                    );
-
-                // RELATIVE VELOCITY
-                glm::vec3 relativeVelocity =
-                    cubeVelocities[1] -
-                    cubeVelocities[0];
-
-                // VELOCITY ALONG NORMAL
-                float velocityAlongNormal =
-                    glm::dot(
-                        relativeVelocity,
-                        collisionNormal
-                    );
-
-                // Prevent repeated bounce
-                if (velocityAlongNormal < 0.0f)
+                if (checkOBBCollision(
+                    obb[i],
+                    obb[j]))
                 {
-                    // BOUNCINESS
-                    float restitution = 0.8f;
+                    collision[i] = true;
 
-                    // IMPULSE
-                    float impulseScalar =
-                        -(1.0f + restitution)
-                        *
-                        velocityAlongNormal
-                        / 2.0f;
+                    collision[j] = true;
 
-                    glm::vec3 impulse =
-                        impulseScalar *
-                        collisionNormal;
+                    velocities[i] =
+                        -velocities[i];
 
-                    // APPLY IMPULSE
-                    cubeVelocities[0] -= impulse;
+                    velocities[j] =
+                        -velocities[j];
 
-                    cubeVelocities[1] += impulse;
-
-                    // POSITION CORRECTION
-                    float correction = 0.01f;
-
-                    cubePositions[0] -=
-                        collisionNormal * correction;
-
-                    cubePositions[1] +=
-                        collisionNormal * correction;
+                    std::cout
+                        << "COLLISION "
+                        << i
+                        << " WITH "
+                        << j
+                        << std::endl;
                 }
-
-                std::cout
-                    << "Physics Collision!"
-                    << std::endl;
             }
-       
+        }
 
-        glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
+        // =====================================================
+        // CLEAR
+        // =====================================================
 
-        glClear(GL_COLOR_BUFFER_BIT |
+        glClearColor(
+            0.05f,
+            0.05f,
+            0.08f,
+            1.0f);
+
+        glClear(
+            GL_COLOR_BUFFER_BIT |
             GL_DEPTH_BUFFER_BIT);
 
         glUseProgram(shaderProgram);
 
-        glm::mat4 view = glm::translate(
-            glm::mat4(1.0f),
-            glm::vec3(0.0f, 0.0f, -6.0f));
+        glm::mat4 view =
+            glm::translate(
+                glm::mat4(1.0f),
+                glm::vec3(0.0f, 0.0f, -12.0f));
 
-        glm::mat4 projection = glm::perspective(
-            glm::radians(45.0f),
-            800.0f / 600.0f,
-            0.1f,
-            100.0f);
+        glm::mat4 projection =
+            glm::perspective(
+                glm::radians(45.0f),
+                1200.0f / 800.0f,
+                0.1f,
+                100.0f);
 
-        glUniformMatrix4fv(
-            glGetUniformLocation(shaderProgram, "view"),
-            1,
-            GL_FALSE,
-            glm::value_ptr(view));
+        // =====================================================
+        // DRAW OBJECTS
+        // =====================================================
 
-        glUniformMatrix4fv(
-            glGetUniformLocation(shaderProgram, "projection"),
-            1,
-            GL_FALSE,
-            glm::value_ptr(projection));
-
-        glBindVertexArray(VAO);
-
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 4; i++)
         {
-            glm::mat4 model = glm::mat4(1.0f);
+            glm::mat4 model =
+                glm::mat4(1.0f);
 
-            model = glm::translate(
-                model,
-                cubePositions[i]);
+            model =
+                glm::translate(
+                    model,
+                    positions[i]);
 
-            model = glm::rotate(
-                model,
-                glm::radians(cubeRotations[i]),
-                glm::vec3(0.0f, 1.0f, 0.0f));
+            model =
+                glm::rotate(
+                    model,
+                    glm::radians(rotations[i]),
+                    glm::vec3(0, 1, 0));
+
+            glm::mat4 transform =
+                projection *
+                view *
+                model;
 
             glUniformMatrix4fv(
-                glGetUniformLocation(shaderProgram, "model"),
+                glGetUniformLocation(
+                    shaderProgram,
+                    "transform"),
                 1,
                 GL_FALSE,
-                glm::value_ptr(model));
+                glm::value_ptr(transform));
 
-            if (collision)
+            // =========================================
+            // COLOR
+            // =========================================
+
+            if (collision[i])
             {
                 glUniform4f(
-                    glGetUniformLocation(shaderProgram,
+                    glGetUniformLocation(
+                        shaderProgram,
                         "objectColor"),
                     1.0f,
                     0.0f,
@@ -439,19 +543,92 @@ int main()
             }
             else
             {
-                glUniform4f(
-                    glGetUniformLocation(shaderProgram,
-                        "objectColor"),
-                    0.2f,
-                    0.8f,
-                    0.3f,
-                    1.0f);
+                if (i == 0)
+                {
+                    glUniform4f(
+                        glGetUniformLocation(
+                            shaderProgram,
+                            "objectColor"),
+                        0.0f,
+                        1.0f,
+                        0.0f,
+                        1.0f);
+                }
+
+                if (i == 1)
+                {
+                    glUniform4f(
+                        glGetUniformLocation(
+                            shaderProgram,
+                            "objectColor"),
+                        0.0f,
+                        0.5f,
+                        1.0f,
+                        1.0f);
+                }
+
+                if (i == 2)
+                {
+                    glUniform4f(
+                        glGetUniformLocation(
+                            shaderProgram,
+                            "objectColor"),
+                        1.0f,
+                        1.0f,
+                        0.0f,
+                        1.0f);
+                }
+
+                if (i == 3)
+                {
+                    glUniform4f(
+                        glGetUniformLocation(
+                            shaderProgram,
+                            "objectColor"),
+                        1.0f,
+                        0.5f,
+                        0.0f,
+                        1.0f);
+                }
             }
 
-            glDrawArrays(GL_TRIANGLES, 0, 36);
+            // =========================================
+            // DRAW SHAPE
+            // =========================================
+
+            if (i == 0 || i == 1)
+            {
+                glBindVertexArray(cubeVAO);
+
+                glDrawArrays(
+                    GL_TRIANGLES,
+                    0,
+                    36);
+            }
+
+            if (i == 2)
+            {
+                glBindVertexArray(pyramidVAO);
+
+                glDrawArrays(
+                    GL_TRIANGLES,
+                    0,
+                    18);
+            }
+
+            if (i == 3)
+            {
+                glBindVertexArray(octVAO);
+
+                glDrawArrays(
+                    GL_TRIANGLES,
+                    0,
+                    24);
+            }
         }
 
         glfwSwapBuffers(window);
+
         glfwPollEvents();
     }
 

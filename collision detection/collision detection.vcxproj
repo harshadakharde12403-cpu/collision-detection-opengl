@@ -142,6 +142,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\renderer.h" />
+    <ClInclude Include="src\cube.h" />
+    <ClInclude Include="src\Octahedron.h" />
+    <ClInclude Include="src\Pyramid.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="shaders\fragment.glsl" />
